@@ -1,0 +1,10 @@
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+export default async function Dashboard() {
+	const supabase = await createClient(); 
+	const { data: { user } } = await supabase.auth.getUser(); 
+	if (!user) redirect("/login");
+	const { data: profile } = await supabase.from("profiles").select("full_name,role").eq("id", user.id).maybeSingle();
+	const links = ["Dashboard", "Leads", "Customers", "Visa Management", "Air Tickets", "Holiday Packages", "Accounts & Payments", "Vendors", "Staff & HR", "Reports & Analytics", "Integrations", "Settings"];
+	return <div className="shell"><aside className="side"><div className="brand">Govind<span>.</span> Tours</div><p className="muted">CRM · Ahmedabad</p><nav className="nav">{links.map((x, i) => <a className={i === 0 ? "active" : ""} href={i === 0 ? "/dashboard" : "#"} key={x}>{x}</a>)}</nav></aside><main className="main"><header className="top"><div><p className="muted">OVERVIEW / DASHBOARD</p><h1>Good day{profile?.full_name ? `, ${profile.full_name}` : ""}!</h1><p className="muted">Here is your business snapshot.</p></div><div><b>{profile?.role ?? "Team member"}</b><form action="/auth/signout" method="post"><button className="btn" style={{ marginTop: 8 }}>Sign out</button></form></div></header><section className="cards">{[["Total Leads", "—"], ["Active Visa Files", "—"], ["Upcoming Departures", "—"], ["Pending Collections", "—"]].map(([a, b]) => <div className="card" key={a}><span className="muted">{a}</span><div className="value">{b}</div><small className="muted">Connect data module to activate</small></div>)}</section><section className="panel"><h2>CRM setup in progress</h2><p className="muted">Your secure workspace is ready for database setup. The live dashboard metrics will appear after the Supabase project and business records are connected.</p></section></main></div>;
+}
