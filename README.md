@@ -1,64 +1,75 @@
-# Govind Tours CRM — Frontend Demo
+# Govind Tours CRM
 
-A responsive frontend prototype for Govind Tours CRM. It includes the existing dashboard concept and 11 internal modules.
+A responsive, role-based CRM workspace for **Govind Tours** built with **React 18**, **Vite 6**, and **Supabase**.
 
-## Included modules
+## Modules
 
-- Dashboard
-- Leads
-- Customers
-- Visa Management
-- Air Tickets
-- Holiday Packages
-- Accounts & Payments
-- Vendors
-- Staff & HR
-- Reports & Analytics
-- Integrations
-- Settings
+- **Dashboard** — Role-scoped metrics, recent enquiries, and upcoming operational work
+- **Leads** — Enquiry tracking, owner assignment, status workflow, and CSV export
+- **Customers** — Customer profiles and booking history
+- **Visa Management** — Visa applications, travel dates, and document status
+- **Air Tickets** — Flight bookings, PNRs, routes, and ticket status
+- **Holiday Packages** — Tour itineraries, pricing, and package availability
+- **Accounts & Payments** — Receipts, vendor payments, and collection tracking *(Admin only)*
+- **Vendors** — Supplier directory and status management
+- **Staff & HR** — Team roles, departments, and employee status *(Admin only)*
+- **Reports & Analytics** — Live module counts and printable summary *(Admin only)*
+- **Integrations** — Upcoming service connections (WhatsApp, Email, Google Calendar, GDS)
+- **Settings & Profile** — Company profile *(Admin editable)* and per-role profile management
 
-## Requirements
+## Role-Based Access Control (RBAC)
 
-- Node.js 18.18+ (Node.js 20 LTS recommended)
-- npm
+Authentication uses role-based sign-in with salted SHA-256 verification and persistent sessions:
 
-## Run locally
+- `admin` — Full access to all 12 modules, financials, HR, reports, and company settings
+- `visa` — Dashboard, Leads, Customers, Visa Management, and Profile settings
+- `air` — Dashboard, Leads, Customers, Air Tickets, and Profile settings
+- `packages` — Dashboard, Leads, Customers, Holiday Packages, and Profile settings
+- `general` — Operational modules (including Vendors and Integrations) without financial, HR, or reporting access
 
-```bash
-npm install
-npm run dev
+## Prerequisites
+
+- Node.js 20+ (Node.js 22 recommended)
+- `pnpm` (or `npm` for CI/hosting builds)
+- A Supabase project
+
+## Setup
+
+1. **Environment variables (`.env`):**
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+   ```
+
+   *(Vite is configured in `vite.config.js` to accept both `NEXT_PUBLIC_*` and `VITE_*` prefixes.)*
+
+2. **Create database tables:**
+
+   Open your **Supabase Dashboard → SQL Editor** and run `supabase/schema.sql`. This creates all 10 CRM tables, configures RLS policies, and seeds initial records.
+
+3. **Install & run locally:**
+
+   ```powershell
+   pnpm install
+   pnpm dev
+   ```
+
+## Production Build & Deployment
+
+```powershell
+pnpm build
 ```
 
-Open the local URL printed by Vite (usually http://localhost:5173).
+Static production assets are generated in `dist/` (`dist/index.html` and `dist/assets/*`).
 
-## Production build
+### Hostinger Deployment Settings
+- **Framework preset:** Vite
+- **Build command:** `npm run build`
+- **Output directory:** `dist`
+- **Entry file:** *(empty)*
 
-```bash
-npm run build
-npm run preview
-```
+## Documentation
 
-The production-ready static site is generated in `dist/`.
-
-## Manual deployment
-
-1. Run `npm install`.
-2. Run `npm run build`.
-3. Upload the contents of the `dist/` folder to the document root configured for your CRM subdomain, using your hosting provider's file manager or deployment workflow.
-4. Keep a backup of the current live site before replacing any files.
-5. Verify the login route and all module navigation after upload.
-
-This is a Vite single-page application. Configure the hosting server to serve `index.html` for application routes if you later add URL-based routing.
-
-## Demo data and limitations
-
-- All records are fictional sample/demo data.
-- Add, edit, status changes, and company/profile settings are held in browser memory only. Refreshing the page resets them.
-- CSV export and print report are available.
-- No Supabase connection, authentication, server API, payment gateway, or third-party integration is included.
-- The Integrations page is a placeholder for a future configuration phase.
-- No secrets or production credentials are included.
-
-## Branding
-
-The supplied Govind Tours logo is included at `public/govind-tours-logo.webp`.
+- [Features Index](READMEs/FEATURES.md)
+- [Supabase & RBAC Architecture](docs/supabase-and-rbac-auth.md)
