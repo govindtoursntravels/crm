@@ -32,7 +32,7 @@ import { isSupabaseConfigured } from "./lib/supabase";
 const navigation = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Leads", icon: Users },
-  { label: "Customers", icon: Contact },
+  { label: "Passport Service", icon: Contact },
   { label: "Visa Management", icon: FileCheck2 },
   { label: "Air Tickets", icon: Plane },
   { label: "Holiday Packages", icon: Palmtree },
@@ -52,12 +52,12 @@ const config = {
     statuses: ["New", "Follow-up", "Qualified", "Converted", "Lost"],
     add: "Add Lead",
   },
-  Customers: {
-    subtitle: "A single place for customer profiles, contact details and booking history.",
-    columns: ["Customer ID", "Customer", "Contact", "Email", "City", "Bookings", "Status"],
-    keys: ["id", "name", "contact", "email", "city", "bookings", "status"],
-    statuses: ["Active", "Inactive"],
-    add: "Add Customer",
+  "Passport Service": {
+    subtitle: "Manage fresh passport applications, renewals and passport service requests.",
+    columns: ["Application ID", "Applicant", "Contact", "Service", "Passport Type", "Application Date", "Status"],
+    keys: ["id", "name", "contact", "service", "passportType", "applicationDate", "status"],
+    statuses: ["Documents Pending", "Under Process", "Submitted", "Approved", "Rejected"],
+    add: "New Passport Application",
   },
   "Visa Management": {
     subtitle: "Manage visa applications, document progress and travel dates.",
@@ -130,6 +130,9 @@ const fieldNames = {
   role: "Role",
   department: "Department",
   phone: "Phone Number",
+  passportType: "Passport Type",
+  applicationDate: "Application Date",
+  notes: "Remarks / Notes",
 };
 
 function Badge({ children }) {
@@ -191,7 +194,7 @@ function LoginPage({ onLogin }) {
               <input
                 type="text"
                 autoComplete="username"
-                placeholder="e.g. admin, visa, air, packages, general"
+                placeholder="e.g. admin, desk1, desk2, desk3, desk4"
                 value={roleInput}
                 onChange={(e) => setRoleInput(e.target.value)}
                 required
@@ -251,6 +254,8 @@ function App() {
   const [dbError, setDbError] = useState("");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
+  const [leadFilterField, setLeadFilterField] = useState("id");
+  const [leadFilterValue, setLeadFilterValue] = useState("");
   const [modal, setModal] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -333,6 +338,8 @@ function App() {
     setUserMenuOpen(false);
     setQuery("");
     setStatusFilter("All Statuses");
+    setLeadFilterValue("");
+    setLeadFilterField("id");
   }
 
   if (!user) {
@@ -344,7 +351,13 @@ function App() {
   const filtered = rows.filter((row) => {
     const q = query.toLowerCase();
     const matches = !q || Object.values(row).some((v) => String(v).toLowerCase().includes(q));
-    return matches && (statusFilter === "All Statuses" || row.status === statusFilter);
+    const leadMatch =
+      active !== "Leads" ||
+      !leadFilterValue.trim() ||
+      String(row[leadFilterField] ?? "")
+        .toLowerCase()
+        .includes(leadFilterValue.trim().toLowerCase());
+    return matches && leadMatch && (statusFilter === "All Statuses" || row.status === statusFilter);
   });
 
   async function saveRecord(record) {
@@ -442,6 +455,7 @@ function App() {
                   setActive(item.label);
                   setQuery("");
                   setStatusFilter("All Statuses");
+                  setLeadFilterValue("");
                   setMobileOpen(false);
                 }}
               >
@@ -550,6 +564,10 @@ function App() {
               setQuery={setQuery}
               statusFilter={statusFilter}
               setStatusFilter={setStatusFilter}
+              leadFilterField={leadFilterField}
+              setLeadFilterField={setLeadFilterField}
+              leadFilterValue={leadFilterValue}
+              setLeadFilterValue={setLeadFilterValue}
               onAdd={() => setModal({ mode: "add", record: {} })}
               onEdit={(row) => setModal({ mode: "edit", record: row })}
               onView={(row) => setModal({ mode: "view", record: row })}
@@ -575,6 +593,7 @@ function App() {
       {modal && (
         <RecordModal
           title={currentConfig?.add || active}
+          moduleName={active}
           mode={modal.mode}
           record={modal.record}
           cfg={currentConfig}
@@ -776,7 +795,7 @@ function Dashboard({ user, perms, data, loading, onNavigate }) {
                 <Badge>{data["Accounts & Payments"][0].status}</Badge>
               </div>
             )}
-            {perms.allowedTabs.includes("Holiday Packages") && user.role === ROLES.PACKAGES && data["Holiday Packages"][0] && (
+            {perms.allowedTabs.includes("Holiday Packages") && user.role !== ROLES.ADMIN && data["Holiday Packages"][0] && (
               <div>
                 <span className="work-mark green">
                   <Palmtree size={16} />
@@ -827,6 +846,10 @@ function DataPage({
   setQuery,
   statusFilter,
   setStatusFilter,
+  leadFilterField,
+  setLeadFilterField,
+  leadFilterValue,
+  setLeadFilterValue,
   onAdd,
   onEdit,
   onView,
@@ -871,6 +894,40 @@ function DataPage({
             />
           </div>
           <div className="toolbar-right">
+            {title === "Leads" && (
+              <>
+                <label className="select-wrap">
+                  <Filter size={15} />
+                  <select value={leadFilterField} onChange={(e) => setLeadFilterField(e.target.value)}>
+                    <option value="id">Lead ID</option>
+                    <option value="name">Name</option>
+                    <option value="contact">Contact</option>
+                    <option value="service">Interested Service</option>
+                    <option value="source">Source</option>
+                    <option value="owner">Assigned To</option>
+                    <option value="status">Status</option>
+                    <option value="date">Created</option>
+                  </select>
+                  <ChevronDown size={14} />
+                </label>
+                <input
+                  className="lead-filter-input"
+                  aria-label="Lead filter value"
+                  placeholder={`Filter by ${{
+                    id: "Lead ID",
+                    name: "Name",
+                    contact: "Contact",
+                    service: "Service",
+                    source: "Source",
+                    owner: "Assigned To",
+                    status: "Status",
+                    date: "Created Date",
+                  }[leadFilterField]}`}
+                  value={leadFilterValue}
+                  onChange={(e) => setLeadFilterValue(e.target.value)}
+                />
+              </>
+            )}
             <label className="select-wrap">
               <Filter size={15} />
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -886,6 +943,8 @@ function DataPage({
               onClick={() => {
                 setQuery("");
                 setStatusFilter("All Statuses");
+                setLeadFilterValue("");
+                setLeadFilterField("id");
               }}
             >
               <SlidersHorizontal size={15} />
@@ -979,10 +1038,38 @@ function downloadCsv(title, rows, cfg) {
   URL.revokeObjectURL(url);
 }
 
-function RecordModal({ title, mode, record, cfg, onClose, onSave }) {
+const DATE_KEYS = new Set(["date", "travel", "applicationDate"]);
+
+function toDateInputValue(val) {
+  if (!val) return "";
+  const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parsed = new Date(s);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, "0");
+  const d = String(parsed.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function RecordModal({ title, moduleName, mode, record, cfg, onClose, onSave }) {
   const keys = cfg?.keys || ["name", "contact", "status"];
   const defaultStatus = cfg?.statuses?.[0] || "Active";
-  const [form, setForm] = useState({ status: defaultStatus, ...record });
+  const selectOptions = {
+    service: ["Visa Service", "Air Service", "Holiday Package Service", "Passport Service"],
+    source: ["Social Media", "WhatsApp", "Reference", "Others"],
+    owner: ["Admin", "Desk 1", "Desk 2", "Desk 3", "Desk 4"],
+  };
+  const notesEnabled = Boolean(cfg);
+  const [form, setForm] = useState(() => {
+    const initial = { status: defaultStatus, ...record };
+    for (const k of keys) {
+      if (selectOptions[k] && !initial[k]) {
+        initial[k] = selectOptions[k][0];
+      }
+    }
+    return initial;
+  });
   const readOnly = mode === "view";
 
   const submit = (e) => {
@@ -1021,6 +1108,24 @@ function RecordModal({ title, mode, record, cfg, onClose, onSave }) {
                     <option key={s}>{s}</option>
                   ))}
                 </select>
+              ) : selectOptions[k] ? (
+                <select
+                  disabled={readOnly}
+                  value={form[k] || selectOptions[k][0]}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                >
+                  {form[k] && !selectOptions[k].includes(form[k]) && <option key={form[k]}>{form[k]}</option>}
+                  {selectOptions[k].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              ) : DATE_KEYS.has(k) ? (
+                <input
+                  type="date"
+                  disabled={readOnly}
+                  value={toDateInputValue(form[k])}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                />
               ) : (
                 <input
                   disabled={readOnly || k === "id"}
@@ -1032,6 +1137,18 @@ function RecordModal({ title, mode, record, cfg, onClose, onSave }) {
               )}
             </label>
           ))}
+          {notesEnabled && (
+            <label className="full-field">
+              <span>Remarks / Notes</span>
+              <textarea
+                disabled={readOnly}
+                rows="4"
+                value={form.notes || ""}
+                placeholder="Add any remarks, notes, or additional requests..."
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              />
+            </label>
+          )}
         </div>
         <div className="modal-foot">
           <button type="button" className="secondary-button" onClick={onClose}>
@@ -1079,9 +1196,9 @@ function Reports({ data }) {
           <div className="metric-foot">Live lead records</div>
         </div>
         <div className="metric-card">
-          <span className="muted">Customer records</span>
-          <div className="metric-value">{data.Customers.length}</div>
-          <div className="metric-foot">Active customer base</div>
+          <span className="muted">Passport applications</span>
+          <div className="metric-value">{data["Passport Service"].length}</div>
+          <div className="metric-foot">Active passport requests</div>
         </div>
         <div className="metric-card">
           <span className="muted">Visa files in progress</span>

@@ -2,7 +2,7 @@ import { supabase, isSupabaseConfigured } from "./supabase";
 
 export const TABLE_MAP = {
   Leads: "leads",
-  Customers: "customers",
+  "Passport Service": "passport_services",
   "Visa Management": "visa_applications",
   "Air Tickets": "air_tickets",
   "Holiday Packages": "holiday_packages",
@@ -13,7 +13,7 @@ export const TABLE_MAP = {
 
 export const ID_PREFIX_MAP = {
   Leads: "LD",
-  Customers: "CUS",
+  "Passport Service": "PASS",
   "Visa Management": "VISA",
   "Air Tickets": "TKT",
   "Holiday Packages": "PKG",
@@ -24,7 +24,7 @@ export const ID_PREFIX_MAP = {
 
 export const EMPTY_DATA = {
   Leads: [],
-  Customers: [],
+  "Passport Service": [],
   "Visa Management": [],
   "Air Tickets": [],
   "Holiday Packages": [],
@@ -32,6 +32,31 @@ export const EMPTY_DATA = {
   Vendors: [],
   "Staff & HR": [],
 };
+
+function fromDbRow(tab, row) {
+  if (!row || tab !== "Passport Service") return row;
+  const { passport_type, application_date, ...rest } = row;
+  return {
+    ...rest,
+    passportType: passport_type ?? row.passportType ?? "",
+    applicationDate: application_date ?? row.applicationDate ?? "",
+  };
+}
+
+function toDbPayload(tab, record) {
+  const payload = { ...record };
+  if (tab === "Passport Service") {
+    if ("passportType" in payload) {
+      payload.passport_type = payload.passportType;
+      delete payload.passportType;
+    }
+    if ("applicationDate" in payload) {
+      payload.application_date = payload.applicationDate;
+      delete payload.applicationDate;
+    }
+  }
+  return payload;
+}
 
 function ensureClient() {
   if (!isSupabaseConfigured || !supabase) {
@@ -48,19 +73,32 @@ export async function fetchWorkspaceData(tabsToLoad, roleKey) {
     tabsToLoad.includes(tab)
   );
 
+  const missingTables = [];
   const results = await Promise.all(
     tableEntries.map(async ([tab, table]) => {
       const { data: rows, error } = await client
         .from(table)
         .select("*")
         .order("created_at", { ascending: false });
-      if (error) throw error;
+      if (error) {
+        if (error.code === "PGRST205" || error.message?.includes("Could not find the table")) {
+          missingTables.push(table);
+          return [tab, []];
+        }
+        throw error;
+      }
       return [tab, rows || []];
     })
   );
 
   for (const [tab, rows] of results) {
-    data[tab] = rows;
+    data[tab] = rows.map((r) => fromDbRow(tab, r));
+  }
+
+  if (missingTables.length > 0 && missingTables.length === tableEntries.length) {
+    const err = new Error("Workspace tables are not set up yet. Please run the setup SQL script first.");
+    err.code = "PGRST205";
+    throw err;
   }
 
   const [{ data: companyRow, error: companyErr }, { data: profileRow, error: profileErr }] =
@@ -92,12 +130,12 @@ export async function createCrmRecord(tab, record) {
 
   const prefix = ID_PREFIX_MAP[tab] || "REC";
   const id = record.id?.trim() || `${prefix}-${Date.now().toString().slice(-4)}`;
-  const payload = { ...record, id };
+  const payload = toDbPayload(tab, { ...record, id });
   delete payload.created_at;
 
   const { data, error } = await client.from(table).insert(payload).select().single();
   if (error) throw error;
-  return data;
+  return fromDbRow(tab, data);
 }
 
 export async function updateCrmRecord(tab, record) {
@@ -105,7 +143,7 @@ export async function updateCrmRecord(tab, record) {
   const table = TABLE_MAP[tab];
   if (!table) throw new Error(`Unknown module: ${tab}`);
 
-  const payload = { ...record };
+  const payload = toDbPayload(tab, record);
   const id = payload.id;
   delete payload.id;
   delete payload.created_at;
@@ -117,7 +155,7 @@ export async function updateCrmRecord(tab, record) {
     .select()
     .single();
   if (error) throw error;
-  return data;
+  return fromDbRow(tab, data);
 }
 
 export async function updateCrmStatus(tab, id, status) {
@@ -132,7 +170,7 @@ export async function updateCrmStatus(tab, id, status) {
     .select()
     .single();
   if (error) throw error;
-  return data;
+  return fromDbRow(tab, data);
 }
 
 export async function deleteCrmRecord(tab, id) {

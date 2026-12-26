@@ -11,18 +11,20 @@ create table if not exists public.leads (
   owner text default '',
   status text not null default 'New',
   date text default '',
+  notes text default '',
   created_at timestamptz not null default now()
 );
 
--- 2. Customers
-create table if not exists public.customers (
+-- 2. Passport Service
+create table if not exists public.passport_services (
   id text primary key,
   name text not null,
   contact text default '',
-  email text default '',
-  city text default '',
-  bookings text default '0',
-  status text not null default 'Active',
+  service text default '',
+  passport_type text default '',
+  application_date text default '',
+  status text not null default 'Documents Pending',
+  notes text default '',
   created_at timestamptz not null default now()
 );
 
@@ -35,6 +37,7 @@ create table if not exists public.visa_applications (
   travel text default '',
   status text not null default 'Documents Pending',
   owner text default '',
+  notes text default '',
   created_at timestamptz not null default now()
 );
 
@@ -48,6 +51,7 @@ create table if not exists public.air_tickets (
   pnr text default '',
   amount text default '',
   status text not null default 'On Hold',
+  notes text default '',
   created_at timestamptz not null default now()
 );
 
@@ -60,6 +64,7 @@ create table if not exists public.holiday_packages (
   price text default '',
   bookings text default '0',
   status text not null default 'Active',
+  notes text default '',
   created_at timestamptz not null default now()
 );
 
@@ -127,7 +132,7 @@ declare
   tbl text;
 begin
   foreach tbl in array array[
-    'leads', 'customers', 'visa_applications', 'air_tickets',
+    'leads', 'passport_services', 'visa_applications', 'air_tickets',
     'holiday_packages', 'accounts_payments', 'vendors', 'staff_hr',
     'company_settings', 'user_profiles'
   ]
@@ -141,18 +146,25 @@ begin
   end loop;
 end $$;
 
+-- Ensure notes column exists on existing tables
+alter table if exists public.leads add column if not exists notes text default '';
+alter table if exists public.passport_services add column if not exists notes text default '';
+alter table if exists public.visa_applications add column if not exists notes text default '';
+alter table if exists public.air_tickets add column if not exists notes text default '';
+alter table if exists public.holiday_packages add column if not exists notes text default '';
+
 -- Seed Initial CRM Data (Idempotent)
 insert into public.leads (id, name, contact, service, source, owner, status, date) values
-  ('LD-1024', 'Aarav Shah', '+91 98790 12345', 'Dubai Holiday', 'Website', 'Riya', 'New', '10 Dec 2026'),
-  ('LD-1023', 'Mira Patel', '+91 98250 45678', 'Schengen Visa', 'WhatsApp', 'Karan', 'Follow-up', '09 Dec 2026'),
-  ('LD-1022', 'Dev Mehta', '+91 99090 23456', 'Air Ticket', 'Referral', 'Riya', 'Qualified', '08 Dec 2026'),
-  ('LD-1021', 'Anaya Desai', '+91 98980 34567', 'Bali Package', 'Walk-in', 'Neha', 'Converted', '07 Dec 2026')
+  ('LD-1024', 'Aarav Shah', '+91 98790 12345', 'Dubai Holiday', 'Website', 'Riya', 'New', '2026-12-10'),
+  ('LD-1023', 'Mira Patel', '+91 98250 45678', 'Schengen Visa', 'WhatsApp', 'Karan', 'Follow-up', '2026-12-09'),
+  ('LD-1022', 'Dev Mehta', '+91 99090 23456', 'Air Ticket', 'Referral', 'Riya', 'Qualified', '2026-12-08'),
+  ('LD-1021', 'Anaya Desai', '+91 98980 34567', 'Bali Package', 'Walk-in', 'Neha', 'Converted', '2026-12-07')
 on conflict (id) do nothing;
 
-insert into public.customers (id, name, contact, email, city, bookings, status) values
-  ('CUS-501', 'Anaya Desai', '+91 98980 34567', 'anaya@example.com', 'Ahmedabad', '3', 'Active'),
-  ('CUS-502', 'Rohan Shah', '+91 98791 11122', 'rohan@example.com', 'Surat', '1', 'Active'),
-  ('CUS-503', 'Mira Patel', '+91 98250 45678', 'mira@example.com', 'Vadodara', '2', 'Active')
+insert into public.passport_services (id, name, contact, service, passport_type, application_date, status, notes) values
+  ('PASS-301', 'Anaya Desai', '+91 98980 34567', 'New Passport', 'Fresh', '2026-12-10', 'Documents Pending', ''),
+  ('PASS-302', 'Rohan Shah', '+91 98791 11122', 'Passport Renewal', 'Re-issue', '2026-12-09', 'Under Process', ''),
+  ('PASS-303', 'Mira Patel', '+91 98250 45678', 'Tatkaal Passport', 'Tatkaal', '2026-12-08', 'Approved', '')
 on conflict (id) do nothing;
 
 insert into public.visa_applications (id, name, service, country, travel, status, owner) values
@@ -197,8 +209,8 @@ on conflict (id) do nothing;
 
 insert into public.user_profiles (role_key, display_name, role, department, email, avatar_initials) values
   ('admin', 'Admin', 'Admin', 'Management', 'admin@govindtours.com', 'AD'),
-  ('visa', 'Visa Executive', 'Visa Executive', 'Visa', 'visa@govindtours.com', 'VE'),
-  ('air', 'Air Executive', 'Air Executive', 'Ticketing', 'air@govindtours.com', 'AE'),
-  ('packages', 'Packages Executive', 'Packages Executive', 'Holidays', 'packages@govindtours.com', 'PE'),
-  ('general', 'General', 'General', 'Operations', 'operations@govindtours.com', 'GN')
+  ('desk1', 'Desk 1', 'Desk 1', 'Operations', 'desk1@govindtours.com', 'D1'),
+  ('desk2', 'Desk 2', 'Desk 2', 'Operations', 'desk2@govindtours.com', 'D2'),
+  ('desk3', 'Desk 3', 'Desk 3', 'Operations', 'desk3@govindtours.com', 'D3'),
+  ('desk4', 'Desk 4', 'Desk 4', 'Operations', 'desk4@govindtours.com', 'D4')
 on conflict (role_key) do nothing;

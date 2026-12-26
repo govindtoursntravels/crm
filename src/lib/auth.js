@@ -1,9 +1,9 @@
 export const ROLES = {
   ADMIN: "Admin",
-  VISA: "Visa Executive",
-  AIR: "Air Executive",
-  PACKAGES: "Packages Executive",
-  GENERAL: "General",
+  DESK1: "Desk 1",
+  DESK2: "Desk 2",
+  DESK3: "Desk 3",
+  DESK4: "Desk 4",
 };
 
 export const HARDCODED_ROLES = [
@@ -14,52 +14,69 @@ export const HARDCODED_ROLES = [
     department: "Management",
     email: "admin@govindtours.com",
     avatarInitials: "AD",
-    passwordHash: "3d10f5efed179792df93b54318f5d6fb9163ea7851e9d269bad4595ab7445c56",
+    passwordHash: "66ab346da6079b50cb6434b5598e79614953efbc4a4af24924dc5e9755d05ed9",
   },
   {
-    roleKey: "visa",
-    displayName: "Visa Executive",
-    role: ROLES.VISA,
-    department: "Visa",
-    email: "visa@govindtours.com",
-    avatarInitials: "VE",
-    passwordHash: "9bb5d45143d284bb733c21c7f7f35e724309310d73ca9a4c624b970308ed5ff0",
-  },
-  {
-    roleKey: "air",
-    displayName: "Air Executive",
-    role: ROLES.AIR,
-    department: "Ticketing",
-    email: "air@govindtours.com",
-    avatarInitials: "AE",
-    passwordHash: "bf9de39005c74064cc3421b0b6194b7ee1b3a8a20057e0f74bfb6ee61fad47dc",
-  },
-  {
-    roleKey: "packages",
-    displayName: "Packages Executive",
-    role: ROLES.PACKAGES,
-    department: "Holidays",
-    email: "packages@govindtours.com",
-    avatarInitials: "PE",
-    passwordHash: "958566b4294aa3accdab48878955fd837b7c92fcca24a5e22149d9ccb26bfee1",
-  },
-  {
-    roleKey: "general",
-    displayName: "General",
-    role: ROLES.GENERAL,
+    roleKey: "desk1",
+    displayName: "Desk 1",
+    role: ROLES.DESK1,
     department: "Operations",
-    email: "operations@govindtours.com",
-    avatarInitials: "GN",
-    passwordHash: "cfaf84ad3ec2f114d210c7202a741beaf08af9d2ea51c2b44bbda4771e9df23a",
+    email: "desk1@govindtours.com",
+    avatarInitials: "D1",
+    passwordHash: "7499046b1b45a89eadbbece29b214c8b6e9869ea6d69924412771f4dbe3bd887",
+  },
+  {
+    roleKey: "desk2",
+    displayName: "Desk 2",
+    role: ROLES.DESK2,
+    department: "Operations",
+    email: "desk2@govindtours.com",
+    avatarInitials: "D2",
+    passwordHash: "08795c15d8c4e5348ebe33aa41d2acc3c15b378a61947ec0b4ffbd29e8502000",
+  },
+  {
+    roleKey: "desk3",
+    displayName: "Desk 3",
+    role: ROLES.DESK3,
+    department: "Operations",
+    email: "desk3@govindtours.com",
+    avatarInitials: "D3",
+    passwordHash: "68dc521291874cd6fe5dc3374a252d64e84d042df942056957dffc217d51a6ac",
+  },
+  {
+    roleKey: "desk4",
+    displayName: "Desk 4",
+    role: ROLES.DESK4,
+    department: "Operations",
+    email: "desk4@govindtours.com",
+    avatarInitials: "D4",
+    passwordHash: "7f83449b7446d95aa0168ee45f2cb09c0776fdc6daf64b0745a15e2a7da0fa19",
   },
 ];
+
+const DESK_PERMISSIONS = {
+  allowedTabs: [
+    "Dashboard",
+    "Leads",
+    "Passport Service",
+    "Visa Management",
+    "Air Tickets",
+    "Holiday Packages",
+    "Vendors",
+    "Integrations",
+    "Settings",
+  ],
+  canEditCompanySettings: false,
+  canDeleteRecords: false,
+  scopeLabel: "Desk Operations",
+};
 
 export const ROLE_PERMISSIONS = {
   [ROLES.ADMIN]: {
     allowedTabs: [
       "Dashboard",
       "Leads",
-      "Customers",
+      "Passport Service",
       "Visa Management",
       "Air Tickets",
       "Holiday Packages",
@@ -74,40 +91,10 @@ export const ROLE_PERMISSIONS = {
     canDeleteRecords: true,
     scopeLabel: "Full CRM & Financials",
   },
-  [ROLES.VISA]: {
-    allowedTabs: ["Dashboard", "Leads", "Customers", "Visa Management", "Settings"],
-    canEditCompanySettings: false,
-    canDeleteRecords: true,
-    scopeLabel: "Visa Desk & Leads",
-  },
-  [ROLES.AIR]: {
-    allowedTabs: ["Dashboard", "Leads", "Customers", "Air Tickets", "Settings"],
-    canEditCompanySettings: false,
-    canDeleteRecords: true,
-    scopeLabel: "Air Ticketing & Leads",
-  },
-  [ROLES.PACKAGES]: {
-    allowedTabs: ["Dashboard", "Leads", "Customers", "Holiday Packages", "Settings"],
-    canEditCompanySettings: false,
-    canDeleteRecords: true,
-    scopeLabel: "Holiday Packages & Leads",
-  },
-  [ROLES.GENERAL]: {
-    allowedTabs: [
-      "Dashboard",
-      "Leads",
-      "Customers",
-      "Visa Management",
-      "Air Tickets",
-      "Holiday Packages",
-      "Vendors",
-      "Integrations",
-      "Settings",
-    ],
-    canEditCompanySettings: false,
-    canDeleteRecords: false,
-    scopeLabel: "Operations (Non-Critical)",
-  },
+  [ROLES.DESK1]: DESK_PERMISSIONS,
+  [ROLES.DESK2]: DESK_PERMISSIONS,
+  [ROLES.DESK3]: DESK_PERMISSIONS,
+  [ROLES.DESK4]: DESK_PERMISSIONS,
 };
 
 const SESSION_KEY = "gt_crm_session_v2";
@@ -121,7 +108,7 @@ async function sha256Hex(input) {
 }
 
 export async function authenticateRole(roleInput, password) {
-  const cleanKey = String(roleInput || "").trim().toLowerCase();
+  const cleanKey = String(roleInput || "").trim().toLowerCase().replace(/\s+/g, "");
   const matched = HARDCODED_ROLES.find((u) => u.roleKey === cleanKey);
   if (!matched) {
     return null;
@@ -135,7 +122,7 @@ export async function authenticateRole(roleInput, password) {
 }
 
 export function getPermissions(role) {
-  return ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS[ROLES.GENERAL];
+  return ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS[ROLES.DESK1];
 }
 
 export function getStoredSession() {
