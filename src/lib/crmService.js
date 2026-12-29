@@ -182,6 +182,141 @@ export async function deleteCrmRecord(tab, id) {
   if (error) throw error;
 }
 
+const LEAD_SERVICE_TAB_MAP = {
+  "Visa Service": "Visa Management",
+  "Air Service": "Air Tickets",
+  "Holiday Package Service": "Holiday Packages",
+  "Passport Service": "Passport Service",
+};
+
+function resolveLeadServiceTab(service) {
+  if (!service) return null;
+  if (LEAD_SERVICE_TAB_MAP[service]) return LEAD_SERVICE_TAB_MAP[service];
+  const s = String(service).toLowerCase();
+  if (s.includes("passport")) return "Passport Service";
+  if (s.includes("visa")) return "Visa Management";
+  if (s.includes("air") || s.includes("ticket") || s.includes("flight")) return "Air Tickets";
+  if (s.includes("holiday") || s.includes("package") || s.includes("tour")) return "Holiday Packages";
+  return null;
+}
+
+function buildSyncedServicePayload(targetTab, lead, existing = null) {
+  const prefix = ID_PREFIX_MAP[targetTab] || "REC";
+  const linkedId = `${prefix}-${lead.id}`;
+  const base = existing ? { ...existing } : {};
+
+  if (targetTab === "Passport Service") {
+    return {
+      ...base,
+      id: linkedId,
+      name: lead.name,
+      contact: lead.contact || base.contact || "",
+      service: "Passport Service",
+      passportType: base.passportType || "Fresh",
+      applicationDate: lead.date || base.applicationDate || "",
+      status: base.status || "Documents Pending",
+      notes: lead.notes ?? base.notes ?? "",
+    };
+  }
+
+  if (targetTab === "Visa Management") {
+    return {
+      ...base,
+      id: linkedId,
+      name: lead.name,
+      service: "Visa Service",
+      country: base.country || "",
+      travel: lead.date || base.travel || "",
+      owner: lead.owner || base.owner || "",
+      status: base.status || "Documents Pending",
+      notes: lead.notes ?? base.notes ?? "",
+    };
+  }
+
+  if (targetTab === "Air Tickets") {
+    return {
+      ...base,
+      id: linkedId,
+      name: lead.name,
+      route: base.route || "",
+      airline: base.airline || "",
+      travel: lead.date || base.travel || "",
+      pnr: base.pnr || "",
+      amount: base.amount || "",
+      status: base.status || "On Hold",
+      notes: lead.notes ?? base.notes ?? "",
+    };
+  }
+
+  if (targetTab === "Holiday Packages") {
+    return {
+      ...base,
+      id: linkedId,
+      name: lead.name,
+      destination: base.destination || "",
+      duration: base.duration || "",
+      price: base.price || "",
+      bookings: base.bookings || "1",
+      status: base.status || "Draft",
+      notes: lead.notes ?? base.notes ?? "",
+    };
+  }
+
+  return null;
+}
+
+export async function syncLeadToService(lead, previousService = null) {
+  const targetTab = resolveLeadServiceTab(lead?.service);
+  const prevTab = resolveLeadServiceTab(previousService);
+  const result = { targetTab: targetTab || null, syncedRecord: null, removedTab: null, removedId: null };
+
+  const client = ensureClient();
+
+  if (prevTab && prevTab !== targetTab) {
+    const prevTable = TABLE_MAP[prevTab];
+    const prevLinkedId = `${ID_PREFIX_MAP[prevTab]}-${lead.id}`;
+    await client.from(prevTable).delete().eq("id", prevLinkedId);
+    result.removedTab = prevTab;
+    result.removedId = prevLinkedId;
+  }
+
+  if (!targetTab) return result;
+
+  const targetTable = TABLE_MAP[targetTab];
+  const linkedId = `${ID_PREFIX_MAP[targetTab]}-${lead.id}`;
+
+  const { data: existingRow } = await client
+    .from(targetTable)
+    .select("*")
+    .eq("id", linkedId)
+    .maybeSingle();
+
+  const existing = existingRow ? fromDbRow(targetTab, existingRow) : null;
+  const uiPayload = buildSyncedServicePayload(targetTab, lead, existing);
+  const dbPayload = toDbPayload(targetTab, uiPayload);
+  delete dbPayload.created_at;
+
+  const { data, error } = await client
+    .from(targetTable)
+    .upsert(dbPayload, { onConflict: "id" })
+    .select()
+    .single();
+
+  if (error) throw error;
+  result.syncedRecord = fromDbRow(targetTab, data);
+  return result;
+}
+
+export async function deleteSyncedLeadService(lead) {
+  const targetTab = resolveLeadServiceTab(lead?.service);
+  if (!targetTab) return null;
+  const client = ensureClient();
+  const targetTable = TABLE_MAP[targetTab];
+  const linkedId = `${ID_PREFIX_MAP[targetTab]}-${lead.id}`;
+  await client.from(targetTable).delete().eq("id", linkedId);
+  return { tab: targetTab, id: linkedId };
+}
+
 export async function saveCompanySettings(company) {
   const client = ensureClient();
   const payload = {

@@ -21,9 +21,11 @@ import {
   EMPTY_DATA,
   createCrmRecord,
   deleteCrmRecord,
+  deleteSyncedLeadService,
   fetchWorkspaceData,
   saveCompanySettings,
   saveUserProfile,
+  syncLeadToService,
   updateCrmRecord,
   updateCrmStatus,
 } from "./lib/crmService";
@@ -360,16 +362,50 @@ function App() {
     return matches && leadMatch && (statusFilter === "All Statuses" || row.status === statusFilter);
   });
 
+  function applyLeadSyncToState(baseData, sync) {
+    if (!sync) return baseData;
+    const next = { ...baseData };
+    if (sync.removedTab && sync.removedId) {
+      next[sync.removedTab] = (next[sync.removedTab] || []).filter(
+        (item) => item.id !== sync.removedId
+      );
+    }
+    if (sync.targetTab && sync.syncedRecord) {
+      const targetList = next[sync.targetTab] || [];
+      const exists = targetList.some((item) => item.id === sync.syncedRecord.id);
+      next[sync.targetTab] = exists
+        ? targetList.map((item) =>
+            item.id === sync.syncedRecord.id ? sync.syncedRecord : item
+          )
+        : [sync.syncedRecord, ...targetList];
+    }
+    return next;
+  }
+
   async function saveRecord(record) {
     const list = data[active] || [];
     try {
       if (modal?.mode === "edit") {
+        const previous = list.find((item) => item.id === record.id);
         const updated = await updateCrmRecord(active, record);
-        setData({ ...data, [active]: list.map((item) => (item.id === updated.id ? updated : item)) });
+        let nextData = {
+          ...data,
+          [active]: list.map((item) => (item.id === updated.id ? updated : item)),
+        };
+        if (active === "Leads") {
+          const sync = await syncLeadToService(updated, previous?.service);
+          nextData = applyLeadSyncToState(nextData, sync);
+        }
+        setData(nextData);
         showNotice("Record updated.");
       } else {
         const created = await createCrmRecord(active, record);
-        setData({ ...data, [active]: [created, ...list] });
+        let nextData = { ...data, [active]: [created, ...list] };
+        if (active === "Leads") {
+          const sync = await syncLeadToService(created, null);
+          nextData = applyLeadSyncToState(nextData, sync);
+        }
+        setData(nextData);
         showNotice("Record added.");
       }
       setModal(null);
@@ -393,7 +429,16 @@ function App() {
     if (!window.confirm(`Delete ${row.name || row.id}? This cannot be undone.`)) return;
     try {
       await deleteCrmRecord(active, row.id);
-      setData({ ...data, [active]: rows.filter((item) => item.id !== row.id) });
+      let nextData = { ...data, [active]: rows.filter((item) => item.id !== row.id) };
+      if (active === "Leads") {
+        const removed = await deleteSyncedLeadService(row);
+        if (removed) {
+          nextData[removed.tab] = (nextData[removed.tab] || []).filter(
+            (item) => item.id !== removed.id
+          );
+        }
+      }
+      setData(nextData);
       showNotice("Record deleted.");
     } catch (err) {
       showNotice(err?.message || "Could not delete record.");
